@@ -1,0 +1,25 @@
+name: Build APK
+on: [push, workflow_dispatch]
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download Aether core v2.5.0 (arm64) and verify checksum
+        run: |
+          mkdir -p app/libs app/src/main/assets/aether
+          B=https://github.com/CluvexStudio/Aether/releases/download/v2.5.0
+          curl -fsSL -o a.tgz $B/aether-android-arm64.tar.gz
+          curl -fsSL -o a.sha $B/aether-android-arm64.tar.gz.sha256
+          echo "$(cut -d' ' -f1 a.sha)  a.tgz" | sha256sum -c -
+          tar xzf a.tgz -C app/src/main/assets/aether aether pt
+      - name: Download hev-socks5-tunnel AAR
+        run: curl -fsSL -o app/libs/hev-socks5-tunnel.aar https://github.com/heiher/hev-socks5-tunnel/releases/download/2.21.0/hev-socks5-tunnel.aar
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: android-actions/setup-android@v3
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: "8.7" }
+      - run: gradle :app:assembleDebug
+      - uses: actions/upload-artifact@v4
+        with: { name: ARASH-VPN-apk, path: app/build/outputs/apk/debug/*.apk }
