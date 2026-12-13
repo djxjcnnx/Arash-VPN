@@ -2,7 +2,7 @@ plugins { id("com.android.application"); id("org.jetbrains.kotlin.android") }
 android {
     namespace = "app.arash.vpn"
     compileSdk = 34
-    defaultConfig { applicationId = "app.arash.vpn"; minSdk = 24; targetSdk = 28; versionCode = 1; versionName = "0.1"
+    defaultConfig { applicationId = "app.arash.vpn"; minSdk = 26; targetSdk = 28; versionCode = 1; versionName = "0.1"
         ndk { abiFilters += "arm64-v8a" } }
     buildFeatures { compose = true }
     composeOptions { kotlinCompilerExtensionVersion = "1.5.14" }

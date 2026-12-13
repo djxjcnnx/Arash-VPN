@@ -5,34 +5,56 @@ import android.net.VpnService
 import android.os.ParcelFileDescriptor
 import kotlin.concurrent.thread
 
-object State { @Volatile var status = "قطع"; @Volatile var listener: (() -> Unit)? = null
-    fun set(s: String) { status = s; listener?.invoke() } }
-
 class ArashVpnService : VpnService() {
     private var tun: ParcelFileDescriptor? = null
+    @Volatile private var gen = 0
 
     override fun onStartCommand(i: Intent?, flags: Int, id: Int): Int {
-        if (i?.action == "STOP") { shutdown(); return START_NOT_STICKY }
-        val code = i?.getStringExtra("cc") ?: "DE"
-        thread {
-            State.set("در حال اتصال...")
-            try {
-                Core.start(this, code)
-                if (!Core.waitReady()) { val t = Core.tail(); shutdown(); State.set("اتصال نشد. " + t); return@thread }
-                tun = Builder().setSession("ARASH VPN").setMtu(1500)
-                    .addAddress("10.8.0.2", 32).addRoute("0.0.0.0", 0).addDnsServer("1.1.1.1")
-                    .addDisallowedApplication(packageName) // keep the core's own traffic out of the tunnel
-                    .establish()
-                Tun2Socks.start(tun!!.fd, filesDir.absolutePath)
-                State.set("وصل شد")
-            } catch (e: Throwable) { State.set("خطا: " + (e.message ?: e.javaClass.simpleName)); shutdown() }
-        }
-        return START_STICKY
+        if (i?.action == "STOP") { shutdown(); stopSelf(); return START_NOT_STICKY }
+        val want = i?.getStringExtra("cc") ?: "AUTO"
+        val my = ++gen
+        thread { connect(want, my) }
+        return START_NOT_STICKY
     }
 
-    private fun shutdown() {
-        Tun2Socks.stop(); Core.stop(); tun?.close(); tun = null
-        State.set("قطع"); stopSelf()
+    private fun cleanup() {
+        Tun2Socks.stop(); Core.stop()
+        try { tun?.close() } catch (_: Exception) {}
+        tun = null
     }
+
+    private fun connect(want: String, my: Int) {
+        cleanup(); VpnState.begin()
+        try {
+            Core.prepare(this)
+            VpnState.stage = 2
+            val code = if (want == "AUTO") {
+                val cached = VpnState.bestCode?.takeIf { System.currentTimeMillis() - VpnState.bestAt < 20 * 60_000 }
+                cached ?: Probe.all(this) ?: throw IllegalStateException("هیچ سروری جواب نداد")
+            } else want
+            if (my != gen) return
+            VpnState.code = code; VpnState.note = "سرور: " + nameOf(code)
+            if (isCustom(code)) {
+                if (!Core.startCustom(this, code, 20_000)) throw IllegalStateException("سرور " + nameOf(code) + " جواب نداد یا لینکی ثبت نشده")
+            } else {
+                Core.start(this, code)
+                if (!Core.waitReady()) throw IllegalStateException("اتصال نشد. " + Core.tail())
+            }
+            if (my != gen) return
+            VpnState.pingMs = Probe.ping()
+            VpnState.stage = 3
+            tun = Builder().setSession("ARASH VPN").setMtu(1500)
+                .addAddress("10.8.0.2", 32).addRoute("0.0.0.0", 0).addDnsServer("1.1.1.1")
+                .addDisallowedApplication(packageName) // keep the core's own traffic out of the tunnel
+                .establish() ?: throw IllegalStateException("اجازه‌ی VPN داده نشد")
+            Tun2Socks.start(tun!!.fd, filesDir.absolutePath)
+            VpnState.done()
+        } catch (e: Throwable) {
+            cleanup()
+            VpnState.fail(e.message ?: e.javaClass.simpleName)
+        }
+    }
+
+    private fun shutdown() { gen++; cleanup(); VpnState.stage = 0; VpnState.poster = false }
     override fun onDestroy() { shutdown() }
 }
