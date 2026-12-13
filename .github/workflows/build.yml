@@ -13,6 +13,14 @@ jobs:
           curl -fsSL -o a.sha $B/aether-android-arm64.tar.gz.sha256
           echo "$(cut -d' ' -f1 a.sha)  a.tgz" | sha256sum -c -
           tar xzf a.tgz -C app/src/main/assets/aether aether pt
+      - name: Download Xray core v26.11.9 (arm64) and verify checksum
+        run: |
+          X=https://github.com/XTLS/Xray-core/releases/download/v26.11.9
+          mkdir -p app/src/main/assets/xray
+          curl -fsSL -o x.zip $X/Xray-android-arm64-v8a.zip
+          curl -fsSL -o x.dgst $X/Xray-android-arm64-v8a.zip.dgst
+          echo "$(grep -i -m1 '^SHA2-256' x.dgst | awk '{print $2}')  x.zip" | sha256sum -c -
+          unzip -o x.zip xray -d app/src/main/assets/xray
       - name: Download hev-socks5-tunnel AAR
         run: curl -fsSL -o app/libs/hev-socks5-tunnel.aar https://github.com/heiher/hev-socks5-tunnel/releases/download/2.21.0/hev-socks5-tunnel.aar
       - uses: actions/setup-java@v4
