@@ -65,11 +65,21 @@ object Core {
         proc = pb.start()
     }
 
+    @Volatile var lastError = ""
+
     /** Tries the links of one custom country in order. Leaves the working one running. */
     fun startCustom(ctx: Context, code: String, waitMs: Long): Boolean {
         Remote.refresh(ctx)
-        for (l in Remote.links(ctx, code)) {
-            try { startXray(ctx, l); if (waitReady(waitMs) && Probe.ping() > 0) return true } catch (_: Throwable) {}
+        val links = Remote.links(ctx, code)
+        if (links.isEmpty()) { lastError = "هیچ لینکی ثبت نشده"; return false }
+        for (l in links) {
+            try {
+                startXray(ctx, l)
+                if (waitReady(waitMs)) {
+                    if (Probe.ping() > 0) return true
+                    lastError = "xray بالا اومد ولی ترافیک رد نشد (سرور بلاک یا خراب)"
+                } else lastError = "xray بالا نیومد: " + tail()
+            } catch (e: Throwable) { lastError = e.message ?: e.javaClass.simpleName }
             stop()
         }
         return false
