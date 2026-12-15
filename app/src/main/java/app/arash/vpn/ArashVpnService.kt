@@ -41,7 +41,9 @@ class ArashVpnService : VpnService() {
                 if (!Core.waitReady()) throw IllegalStateException("اتصال نشد. " + Core.tail())
             }
             if (my != gen) return
-            VpnState.pingMs = Probe.ping()
+            val ms = Probe.ping()
+            if (ms <= 0) throw IllegalStateException("وصل شد ولی ترافیک رد نمی‌شه. " + Core.tail())
+            VpnState.pingMs = ms
             VpnState.stage = 3
             tun = Builder().setSession("ARASH VPN").setMtu(1500)
                 .addAddress("10.8.0.2", 32).addRoute("0.0.0.0", 0).addDnsServer("1.1.1.1")
