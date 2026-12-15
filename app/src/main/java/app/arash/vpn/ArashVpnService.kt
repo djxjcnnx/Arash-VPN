@@ -35,7 +35,7 @@ class ArashVpnService : VpnService() {
             if (my != gen) return
             VpnState.code = code; VpnState.note = "سرور: " + nameOf(code)
             if (isCustom(code)) {
-                if (!Core.startCustom(this, code, 20_000)) throw IllegalStateException("سرور " + nameOf(code) + " جواب نداد یا لینکی ثبت نشده")
+                if (!Core.startCustom(this, code, 20_000)) throw IllegalStateException("سرور " + nameOf(code) + ": " + Core.lastError)
             } else {
                 Core.start(this, code)
                 if (!Core.waitReady()) throw IllegalStateException("اتصال نشد. " + Core.tail())
